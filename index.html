@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f1f7f2">
+    <title>식중독 위험도 계산기</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+        :root {
+            --green:#16a34a;  --green-glow:rgba(34,197,94,.45);
+            --yellow:#facc15; --yellow-glow:rgba(245,158,11,.45);
+            --red:#ef4444;    --red-glow:rgba(239,68,68,.45);
+            --blue:#0d9488;   --blue-soft:rgba(13,148,136,.10);     /* 청록 보조색(기상·표식) */
+            --bg-primary:#f1f7f2;
+            --bg-secondary:#ffffff;
+            --bg-card:#ffffff;
+            --bg-soft:#eef6f0;
+            --text-primary:#10271b;
+            --text-secondary:#4a6357;
+            --text-muted:#8aa194;
+            --border:rgba(16,101,52,.14);
+            --accent:#16a34a;
+            --accent-light:#15803d;
+            --shadow:0 1px 2px rgba(16,40,28,.06), 0 10px 30px rgba(16,40,28,.05);
+        }
+        html { -webkit-text-size-adjust:100%; }
+        body {
+            font-family:'Noto Sans KR',sans-serif; background:var(--bg-primary); color:var(--text-primary);
+            min-height:100vh; overflow-x:hidden; line-height:1.5;
+            padding-bottom: calc(92px + env(safe-area-inset-bottom));
+        }
+        .bg-decoration { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+        .bg-decoration::before { content:''; position:absolute; top:-25%; left:-30%; width:80%; height:50%;
+            background:radial-gradient(circle,rgba(34,197,94,.12) 0%,transparent 70%); }
+        .bg-decoration::after { content:''; position:absolute; bottom:-10%; right:-30%; width:80%; height:45%;
+            background:radial-gradient(circle,rgba(16,185,129,.10) 0%,transparent 70%); }
+
+        .container { max-width:520px; margin:0 auto; padding:20px 16px 24px; position:relative; z-index:1; }
+
+        header { text-align:center; margin-bottom:18px; }
+        .header-badge { display:inline-flex; align-items:center; gap:7px; background:rgba(22,163,74,.10);
+            border:1px solid rgba(22,163,74,.22); border-radius:50px; padding:6px 14px; font-size:12px;
+            color:var(--accent-light); font-weight:600; margin-bottom:14px; }
+        .header-badge .dot { width:6px; height:6px; background:var(--green); border-radius:50%; animation:pulse-dot 2s ease-in-out infinite; }
+        @keyframes pulse-dot { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+        h1 { font-size:24px; font-weight:800; line-height:1.3; margin-bottom:8px;
+            background:linear-gradient(135deg,#14532d 0%,#16a34a 100%); -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent; background-clip:text; }
+        .subtitle { font-size:14px; color:var(--text-secondary); font-weight:400; line-height:1.6; }
+
+        .card { background:var(--bg-card); border:1px solid var(--border); border-radius:18px; padding:20px; margin-bottom:16px; box-shadow:var(--shadow); }
+        .card-title { font-size:13px; font-weight:700; color:var(--text-secondary); letter-spacing:.3px;
+            margin-bottom:16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+        .card-title .icon { font-size:17px; }
+
+        label { display:block; font-size:13px; font-weight:600; color:var(--text-secondary); margin-bottom:8px; }
+        select, input[type="number"], input[type="text"], input[type="password"] {
+            width:100%; min-height:50px; padding:13px 15px; background:var(--bg-soft);
+            border:1px solid var(--border); border-radius:12px; color:var(--text-primary);
+            font-family:'Noto Sans KR',sans-serif; font-size:16px; outline:none; transition:border-color .2s, box-shadow .2s;
+            -webkit-appearance:none; appearance:none;
+        }
+        select { background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234a6357' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
+            background-repeat:no-repeat; background-position:right 14px center; padding-right:40px; }
+        select:focus, input:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(22,163,74,.15); }
+        select option { background:#ffffff; color:var(--text-primary); }
+        input::placeholder { color:var(--text-muted); }
+        .input-wrapper { position:relative; }
+        .input-with-unit { padding-right:48px; }
+        .input-unit { position:absolute; right:15px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:14px; font-weight:600; pointer-events:none; }
+        .field-note { font-size:12px; color:var(--text-muted); margin-top:8px; line-height:1.6; }
+        .auto-tag { display:inline-block; margin-left:6px; font-size:11px; font-weight:700; color:var(--blue);
+            background:var(--blue-soft); border:1px solid rgba(13,148,136,.25); border-radius:20px; padding:2px 9px; }
+        .form-group { margin-bottom:18px; }
+        .form-group:last-of-type { margin-bottom:0; }
+        .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+        .btn { width:100%; min-height:50px; border:none; border-radius:12px; cursor:pointer;
+            font-family:'Noto Sans KR',sans-serif; font-size:15px; font-weight:700; transition:transform .12s, box-shadow .2s;
+            display:flex; align-items:center; justify-content:center; gap:6px; }
+        .btn:active { transform:scale(.98); }
+        .btn-weather { background:linear-gradient(135deg,#14b8a6 0%,#0d9488 100%); color:#fff; box-shadow:0 6px 18px rgba(13,148,136,.28); }
+        .btn-ghost { background:rgba(13,148,136,.10); color:var(--blue); border:1px solid rgba(13,148,136,.28); }
+
+        .weather-card { border-color:rgba(13,148,136,.22); }
+        .source-toggle { display:flex; gap:5px; background:var(--bg-soft); border:1px solid var(--border);
+            border-radius:12px; padding:4px; width:100%; margin-bottom:14px; }
+        .source-toggle button { flex:1; min-height:42px; border:none; background:transparent; color:var(--text-secondary);
+            border-radius:9px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700; transition:all .2s; }
+        .source-toggle button.active { background:var(--green); color:#fff; box-shadow:0 2px 8px rgba(22,163,74,.3); }
+        .wc-stack { display:flex; flex-direction:column; gap:12px; }
+        .btn-row { display:grid; grid-template-columns:1fr 1.3fr; gap:10px; }
+        .region-row { display:grid; grid-template-columns:1fr 1.2fr; gap:10px; }
+        .kma-key-row { display:none; margin-top:14px; }
+        .kma-key-row.show { display:block; }
+        .hint { font-size:12px; color:var(--text-muted); margin-top:8px; line-height:1.6; }
+        .hint a { color:var(--blue); font-weight:600; }
+        .weather-readout { display:none; margin-top:14px; flex-wrap:wrap; gap:10px 18px;
+            padding:14px; background:var(--bg-soft); border:1px solid var(--border); border-radius:14px; }
+        .weather-readout.show { display:flex; }
+        .wr-item { display:flex; flex-direction:column; gap:3px; }
+        .wr-item .k { font-size:11px; color:var(--text-muted); }
+        .wr-item .v { font-size:17px; font-weight:700; }
+        .wr-meta { width:100%; font-size:12px; color:var(--text-muted); margin-top:2px; }
+        .wr-status { margin-top:10px; font-size:13px; color:var(--blue); display:none; line-height:1.5; font-weight:600; }
+        .wr-status.show { display:block; }
+        .wr-status.err { color:#dc2626; }
+
+        .food-input-container { position:relative; }
+        .food-suggestions { position:absolute; top:calc(100% + 6px); left:0; right:0; background:#ffffff;
+            border:1px solid var(--border); border-radius:12px; max-height:240px; overflow-y:auto; z-index:100;
+            display:none; box-shadow:0 16px 36px rgba(16,40,28,.16); }
+        .food-suggestions.show { display:block; }
+        .food-suggestion-item { padding:14px 16px; cursor:pointer; display:flex; justify-content:space-between;
+            align-items:center; border-bottom:1px solid var(--border); }
+        .food-suggestion-item:last-child { border-bottom:none; }
+        .food-suggestion-item:active { background:rgba(22,163,74,.08); }
+        .food-name { font-size:15px; font-weight:600; }
+        .food-category { font-size:12px; color:var(--text-secondary); background:rgba(16,101,52,.08); padding:3px 10px; border-radius:20px; }
+        .advanced-title { margin-top:18px; margin-bottom:2px; font-size:14px; font-weight:700; color:var(--accent); }
+        .advanced-body { margin-top:4px; padding-top:16px; border-top:1px dashed var(--border); }
+            min-height:44px; font-size:14px; color:var(--accent); font-weight:700; user-select:none; }
+        .advanced-toggle .chev { transition:transform .25s; }
+        .advanced-toggle.open .chev { transform:rotate(90deg); }
+        .advanced-body { display:none; margin-top:4px; padding-top:16px; border-top:1px dashed var(--border); }
+        .advanced-body.show { display:block; }
+
+        .action-bar { position:fixed; left:0; right:0; bottom:0; z-index:60;
+            padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+            background:linear-gradient(180deg, rgba(241,247,242,0) 0%, var(--bg-primary) 38%); }
+        .action-bar .inner { max-width:520px; margin:0 auto; }
+        .btn-calculate { width:100%; min-height:54px; border:none; border-radius:14px; color:#fff;
+            background:linear-gradient(135deg,#16a34a 0%,#15803d 100%); font-family:'Noto Sans KR',sans-serif;
+            font-size:16px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(22,163,74,.40); transition:transform .12s; }
+        .btn-calculate:active { transform:scale(.985); }
+
+        .tl-card { display:flex; flex-direction:column; align-items:center; }
+        .traffic-light { background:linear-gradient(180deg,#0f3d2e 0%,#0c3326 50%,#08251c 100%); border-radius:18px;
+            padding:14px 22px; display:flex; flex-direction:row; align-items:center; gap:14px;
+            border:2px solid rgba(255,255,255,.10); box-shadow:0 14px 34px rgba(8,37,28,.35); }
+        .light { width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.10); border:3px solid rgba(255,255,255,.16); transition:all .6s cubic-bezier(.4,0,.2,1); }
+        .light.red.active { background:var(--red); border-color:var(--red); box-shadow:0 0 16px var(--red-glow),0 0 40px var(--red-glow); animation:glow-red 2s ease-in-out infinite; }
+        .light.yellow.active { background:var(--yellow); border-color:var(--yellow); box-shadow:0 0 16px var(--yellow-glow),0 0 40px var(--yellow-glow); animation:glow-yellow 2s ease-in-out infinite; }
+        .light.green.active { background:#22c55e; border-color:#22c55e; box-shadow:0 0 16px var(--green-glow),0 0 40px var(--green-glow); animation:glow-green 2s ease-in-out infinite; }
+        @keyframes glow-red { 0%,100%{box-shadow:0 0 16px var(--red-glow),0 0 40px var(--red-glow);} 50%{box-shadow:0 0 26px var(--red-glow),0 0 60px var(--red-glow);} }
+        @keyframes glow-yellow { 0%,100%{box-shadow:0 0 16px var(--yellow-glow),0 0 40px var(--yellow-glow);} 50%{box-shadow:0 0 26px var(--yellow-glow),0 0 60px var(--yellow-glow);} }
+        @keyframes glow-green { 0%,100%{box-shadow:0 0 16px var(--green-glow),0 0 40px var(--green-glow);} 50%{box-shadow:0 0 26px var(--green-glow),0 0 60px var(--green-glow);} }
+        .traffic-label { text-align:center; margin-top:14px; }
+        .risk-level-text { font-size:20px; font-weight:800; margin-bottom:4px; opacity:0; transform:translateY(8px); transition:all .5s; }
+        .risk-level-text.show { opacity:1; transform:translateY(0); }
+        .risk-level-text.t-low { color:var(--green); } .risk-level-text.t-moderate { color:#ca8a04; }
+        .risk-level-text.t-high { color:#ea580c; } .risk-level-text.t-danger { color:#dc2626; }
+
+        /* 4단계 레벨 미터 */
+        .level-meter { display:flex; gap:7px; width:100%; }
+        .level-seg { flex:1; padding:13px 4px 11px; border-radius:12px; text-align:center; font-size:13px; font-weight:800;
+            background:var(--soft); color:var(--muted); border:1px solid var(--border); transition:all .4s cubic-bezier(.4,0,.2,1); }
+        .level-seg .lv-num { display:block; font-size:10px; font-weight:700; opacity:.75; margin-bottom:3px; }
+        .level-seg.active { color:#fff; transform:translateY(-4px); }
+        .level-seg.active.t-low      { background:#16a34a; border-color:#16a34a; box-shadow:0 8px 18px rgba(22,163,74,.45); }
+        .level-seg.active.t-moderate { background:#eab308; border-color:#eab308; box-shadow:0 8px 18px rgba(234,179,8,.45); }
+        .level-seg.active.t-high     { background:#f97316; border-color:#f97316; box-shadow:0 8px 18px rgba(249,115,22,.45); }
+        .level-seg.active.t-danger   { background:#dc2626; border-color:#dc2626; box-shadow:0 8px 18px rgba(220,38,38,.45); animation:pulseDanger 1.8s ease-in-out infinite; }
+        @keyframes pulseDanger { 0%,100%{box-shadow:0 8px 18px rgba(220,38,38,.45);} 50%{box-shadow:0 8px 26px rgba(220,38,38,.7);} }
+
+        .calc-flow { text-align:center; font-size:13px; color:var(--text-secondary); margin:2px 0 4px;
+            background:var(--soft); border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+        .calc-flow b { color:var(--text); }
+
+        .risk-level-text.danger { color:#dc2626; } .risk-level-text.warning { color:#d97706; } .risk-level-text.safe { color:var(--green); }
+        .risk-score { font-size:13px; color:var(--text-muted); opacity:0; transition:opacity .5s .2s; }
+        .risk-score.show { opacity:1; }
+
+        .result-section { display:none; }
+        .result-section.show { display:block; animation:fadeInUp .5s ease-out; }
+        @keyframes fadeInUp { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
+
+        .gauge-wrap { display:flex; justify-content:center; margin-bottom:6px; }
+        .gauge-svg { width:240px; max-width:80%; }
+        .gauge-track { fill:none; stroke:rgba(16,101,52,.12); stroke-width:18; stroke-linecap:round; }
+        .gauge-fill { fill:none; stroke-width:18; stroke-linecap:round; transition:stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1), stroke .5s; }
+        .gauge-num { font-size:46px; font-weight:800; }
+        .gauge-sub { font-size:13px; fill:var(--text-muted); }
+        .gauge-ticks { font-size:10px; fill:var(--text-muted); }
+
+        .risk-detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0; }
+        .risk-detail-item { background:var(--bg-soft); border:1px solid var(--border); border-radius:14px; padding:14px 12px; text-align:center; }
+        .risk-detail-item .label { font-size:12px; color:var(--text-secondary); margin-bottom:6px; font-weight:600; }
+        .risk-detail-item .value { font-size:19px; font-weight:700; }
+        .risk-detail-item .unit { font-size:12px; color:var(--text-muted); font-weight:400; }
+
+        .viz-box { background:var(--bg-soft); border:1px solid var(--border); border-radius:16px; padding:16px; margin-top:14px; }
+        .viz-box h4 { font-size:13px; color:var(--text-secondary); font-weight:700; margin-bottom:12px; }
+        .chart-holder { position:relative; height:260px; }
+        .growth-svg { width:100%; height:180px; }
+        .growth-axis { stroke:rgba(16,101,52,.22); stroke-width:1; }
+        .growth-grid { stroke:rgba(16,101,52,.08); stroke-width:1; }
+        .growth-label { font-size:10px; fill:var(--text-muted); }
+        .growth-area { fill:url(#growthGrad); opacity:.5; }
+        .growth-line { fill:none; stroke:#f59e0b; stroke-width:2.5; }
+        .growth-marker { stroke:var(--blue); stroke-width:2; stroke-dasharray:4 3; }
+        .growth-dot { fill:var(--blue); }
+        .growth-cur { font-size:11px; font-weight:700; fill:var(--blue); }
+
+        .food-risk-tag { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:20px; font-size:13px; font-weight:700; }
+        .food-risk-tag.high { background:rgba(220,38,38,.10); color:#b91c1c; border:1px solid rgba(220,38,38,.2); }
+        .food-risk-tag.medium { background:rgba(217,119,6,.10); color:#b45309; border:1px solid rgba(217,119,6,.2); }
+        .food-risk-tag.low { background:rgba(22,163,74,.10); color:#15803d; border:1px solid rgba(22,163,74,.2); }
+
+        .tips-card { background:var(--bg-soft); border:1px solid var(--border); border-radius:16px; padding:18px; margin-top:16px; }
+        .tips-title { font-size:15px; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+        .tip-item { display:flex; align-items:flex-start; gap:11px; margin-bottom:13px; font-size:14px; color:var(--text-secondary); line-height:1.6; }
+        .tip-item:last-child { margin-bottom:0; }
+        .tip-icon { flex-shrink:0; width:24px; height:24px; background:rgba(22,163,74,.10); border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; margin-top:1px; }
+
+        .reco-card { border-color:rgba(22,163,74,.22); }
+        .reco-item { display:flex; gap:12px; padding:14px 0; border-bottom:1px solid var(--border); }
+        .reco-item:last-child { border-bottom:none; }
+        .reco-badge { flex-shrink:0; width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; background:rgba(22,163,74,.12); }
+        .reco-item .t { font-size:14.5px; font-weight:700; margin-bottom:4px; }
+        .reco-item .t .pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; margin-left:6px; white-space:nowrap; }
+        .pill.live { color:#15803d; background:rgba(22,163,74,.12); border:1px solid rgba(22,163,74,.22); }
+        .pill.soon { color:var(--blue); background:rgba(13,148,136,.10); border:1px solid rgba(13,148,136,.22); }
+        .reco-item .d { font-size:13px; color:var(--text-secondary); line-height:1.65; }
+
+        footer { text-align:center; margin-top:24px; padding-top:20px; border-top:1px solid var(--border); color:var(--text-muted); font-size:11.5px; line-height:1.8; }
+        ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-thumb { background:rgba(16,101,52,.2); border-radius:10px; }
+        @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+    </style>
+</head>
+<body>
+    <div class="bg-decoration"></div>
+    <div class="container">
+        <header>
+            <div class="header-badge"><span class="dot"></span> 식품의약품안전처 식품안전정책국 · 시험 배포</div>
+            <h1>🦠 식중독 위험도 계산기</h1>
+            <p class="subtitle">오늘의 실시간 기상을 불러와<br>온도·습도·음식·보관·가열·계절을 함께 분석합니다.</p>
+        </header>
+
+        <div class="card weather-card">
+            <div class="card-title"><span class="icon">🌦️</span> 오늘의 기상 자동 연동</div>
+            <div class="source-toggle" id="source-toggle">
+                <button data-src="openmeteo" class="active">실시간(자동)</button>
+                <button data-src="kma">기상청 단기예보</button>
+            </div>
+            <div class="wc-stack">
+                <div>
+                    <label for="sido">관측 지역 (시/도 · 시군구)</label>
+                    <div class="region-row">
+                        <select id="sido"></select>
+                        <select id="region"></select>
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-ghost" id="btn-geo" type="button">📍 내 위치</button>
+                    <button class="btn btn-weather" id="btn-fetch" type="button">기상 불러오기</button>
+                </div>
+            </div>
+            <div class="kma-key-row" id="kma-key-row">
+                <label for="kma-key">기상청 인증키 (data.go.kr 서비스키)</label>
+                <input type="password" id="kma-key" placeholder="공공데이터포털 일반 인증키(Decoding)">
+                <p class="hint">기상청 초단기실황을 직접 사용합니다. 키는 <a href="https://www.data.go.kr/data/15084084/openapi.do" target="_blank" rel="noopener">공공데이터포털</a>에서 무료 발급. 차단(CORS) 시 자동 소스로 전환됩니다.</p>
+            </div>
+            <div class="weather-readout" id="weather-readout">
+                <div class="wr-item"><span class="k">기온</span><span class="v" id="wr-temp">–</span></div>
+                <div class="wr-item"><span class="k">습도</span><span class="v" id="wr-humid">–</span></div>
+                <div class="wr-item"><span class="k">강수</span><span class="v" id="wr-precip">–</span></div>
+                <div class="wr-item"><span class="k">하늘/현상</span><span class="v" id="wr-sky">–</span></div>
+                <div class="wr-meta" id="wr-meta"></div>
+            </div>
+            <div class="wr-status" id="wr-status"></div>
+        </div>
+
+        <div class="card" id="input-card">
+            <div class="card-title"><span class="icon">📝</span> 환경 · 음식 · 취급 정보</div>
+            <div class="grid-2">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="temperature">온도 <span class="auto-tag" id="tag-temp" style="display:none;">자동</span></label>
+                    <div class="input-wrapper">
+                        <input type="number" id="temperature" class="input-with-unit" inputmode="decimal" placeholder="32" step="0.1" min="-20" max="60">
+                        <span class="input-unit">°C</span>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="humidity">습도 <span class="auto-tag" id="tag-humid" style="display:none;">자동</span></label>
+                    <div class="input-wrapper">
+                        <input type="number" id="humidity" class="input-with-unit" inputmode="numeric" placeholder="75" step="1" min="0" max="100">
+                        <span class="input-unit">%</span>
+                    </div>
+                </div>
+            </div>
+            <p class="field-note" style="margin-top:8px;">자동 연동 값도 직접 수정할 수 있습니다.</p>
+
+            <div class="form-group" style="margin-top:18px;">
+                <label for="food">음식명</label>
+                <div class="food-input-container">
+                    <input type="text" id="food" placeholder="예: 김밥" autocomplete="off">
+                    <div class="food-suggestions" id="food-suggestions"></div>
+                </div>
+            </div>
+
+            <div class="advanced-title">🧾 취급 조건 입력 (정확도 ↑)</div>
+            <div class="advanced-body show" id="adv-body">
+                <div class="form-group">
+                    <label for="storage-hours">상온/조리 후 경과 시간</label>
+                    <div class="input-wrapper">
+                        <input type="number" id="storage-hours" class="input-with-unit" inputmode="decimal" placeholder="3" step="0.5" min="0" max="72" value="2">
+                        <span class="input-unit">시간</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="storage-method">보관 방법</label>
+                    <select id="storage-method">
+                        <option value="room">상온 보관</option>
+                        <option value="icebox">아이스박스 (≤10℃)</option>
+                        <option value="fridge">냉장 (≤5℃)</option>
+                        <option value="freezer">냉동 (≤ -18℃)</option>
+                        <option value="hot">보온 (≥60℃)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="heat-state">가열 상태</label>
+                    <select id="heat-state">
+                        <option value="full">충분히 가열 (75℃·어패류 85℃↑)</option>
+                        <option value="partial">부분 가열 / 재가열 미흡</option>
+                        <option value="raw">비가열 / 날것</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="mass-catering">제공 형태</label>
+                    <select id="mass-catering">
+                        <option value="personal">개인 · 소규모</option>
+                        <option value="mass">집단급식 · 다중이용시설</option>
+                    </select>
+                </div>
+                <p class="field-note" style="margin-top:12px;" id="season-note"></p>
+            </div>
+        </div>
+
+        <div class="card tl-card">
+            <div class="card-title" style="align-self:flex-start;"><span class="icon">🚦</span> 위험도 4단계</div>
+            <div class="level-meter" id="level-meter">
+                <div class="level-seg t-low"      data-tier="low"><span class="lv-num">1단계</span>관심</div>
+                <div class="level-seg t-moderate" data-tier="moderate"><span class="lv-num">2단계</span>주의</div>
+                <div class="level-seg t-high"     data-tier="high"><span class="lv-num">3단계</span>경고</div>
+                <div class="level-seg t-danger"   data-tier="danger"><span class="lv-num">4단계</span>위험</div>
+            </div>
+            <div class="traffic-label">
+                <div class="risk-level-text" id="risk-level-text">대기 중</div>
+                <div class="risk-score" id="risk-score">정보를 입력해 주세요</div>
+            </div>
+        </div>
+
+        <div class="result-section" id="result-section">
+            <div class="card">
+                <div class="card-title"><span class="icon">📊</span> 종합 분석 결과</div>
+                <div class="gauge-wrap">
+                    <svg class="gauge-svg" viewBox="0 0 240 150">
+                        <defs><linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#16a34a"/><stop offset="40%" stop-color="#ca8a04"/><stop offset="70%" stop-color="#ea580c"/><stop offset="100%" stop-color="#dc2626"/>
+                        </linearGradient></defs>
+                        <path class="gauge-track" d="M30,130 A90,90 0 0 1 210,130"/>
+                        <path id="gauge-fill" class="gauge-fill" d="M30,130 A90,90 0 0 1 210,130" stroke="url(#gaugeGrad)"/>
+                        <text class="gauge-ticks" x="26" y="146" text-anchor="middle">0</text>
+                        <text class="gauge-ticks" x="120" y="34" text-anchor="middle">50</text>
+                        <text class="gauge-ticks" x="214" y="146" text-anchor="middle">100</text>
+                        <text id="gauge-num" class="gauge-num" x="120" y="118" text-anchor="middle" fill="#10271b">0</text>
+                        <text class="gauge-sub" x="120" y="140" text-anchor="middle">종합 위험지수 / 100</text>
+                    </svg>
+                </div>
+                <p class="calc-flow" id="calc-flow"></p>
+                <div class="risk-detail-grid">
+                    <div class="risk-detail-item"><div class="label">🌡️ 온도</div><div class="value" id="d-temp">-</div></div>
+                    <div class="risk-detail-item"><div class="label">💧 습도</div><div class="value" id="d-humid">-</div></div>
+                    <div class="risk-detail-item"><div class="label">🍱 음식</div><div class="value" id="d-food">-</div></div>
+                    <div class="risk-detail-item"><div class="label">⏱️ 보관</div><div class="value" id="d-storage">-</div></div>
+                    <div class="risk-detail-item"><div class="label">🔥 가열</div><div class="value" id="d-heat">-</div></div>
+                    <div class="risk-detail-item"><div class="label">🌧️ 환경</div><div class="value" id="d-env">-</div></div>
+                </div>
+                <div class="viz-box">
+                    <h4>요인별 위험 점수 (레이더)</h4>
+                    <div class="chart-holder"><canvas id="radar-chart"></canvas></div>
+                </div>
+                <div class="viz-box">
+                    <h4>기본위험 기여도 (온도·습도·음식·보관)</h4>
+                    <div class="chart-holder"><canvas id="contrib-chart"></canvas></div>
+                </div>
+                <div class="viz-box">
+                    <h4>온도별 세균 증식 위험 곡선</h4>
+                    <svg class="growth-svg" id="growth-svg" viewBox="0 0 600 200" preserveAspectRatio="none"></svg>
+                    <p class="field-note" style="margin-top:8px;">5~57℃ ‘위험온도구간’에서 증식하고 35~40℃에서 가장 빠릅니다. 청록 점선이 현재 온도입니다.</p>
+                </div>
+                <div id="food-info-display" style="margin-top:16px;"></div>
+            </div>
+
+            <div class="tips-card">
+                <div class="tips-title">💡 예방 및 권고 사항</div>
+                <div id="tips-content"></div>
+            </div>
+        </div>
+
+        <div class="card reco-card">
+            <div class="card-title"><span class="icon">🧭</span> 모델에 더 넣으면 좋은 요인</div>
+            <div class="reco-item"><div class="reco-badge">⏱️</div><div><div class="t">보관·노출 시간<span class="pill live">반영됨</span></div><div class="d">식중독지수의 핵심은 ‘특정 온도에서 식중독을 일으키는 시간’입니다. 같은 온도라도 방치 시간에 따라 위험이 크게 달라져 최대 가중치로 반영했습니다.</div></div></div>
+            <div class="reco-item"><div class="reco-badge">🧊</div><div><div class="t">보관 방법·가열 상태<span class="pill live">반영됨</span></div><div class="d">냉장·아이스박스·보온은 위험온도구간을 벗어나며, 중심 75℃(어패류 85℃) 가열 여부를 보정 변수로 넣었습니다.</div></div></div>
+            <div class="reco-item"><div class="reco-badge">🌧️</div><div><div class="t">강수량·계절(월)<span class="pill live">반영됨</span></div><div class="d">실제 식중독지수 모형은 기온·일강수량·계절을 함께 씁니다. 여름은 세균성, 겨울은 노로바이러스로 가중을 달리했습니다.</div></div></div>
+            <div class="reco-item"><div class="reco-badge">🧪</div><div><div class="t">수분활성도·pH<span class="pill soon">권장 확장</span></div><div class="d">최적 성장은 pH 6.5~7.0, 수분활성도 0.99~1.0. 음식별 aw·pH를 DB에 넣으면 정밀도가 올라갑니다.</div></div></div>
+            <div class="reco-item"><div class="reco-badge">🗺️</div><div><div class="t">지역 실시간 발생현황<span class="pill soon">권장 확장</span></div><div class="d">식약처 예측지도는 발생정보·환경·SNS를 융합해 시군구별 4단계를 제공합니다. OpenAPI로 우리 지역 단계·다발 시설을 끌어오면 좋습니다.</div></div></div>
+            <div class="reco-item"><div class="reco-badge">🧼</div><div><div class="t">교차오염·집단급식<span class="pill live">부분 반영</span></div><div class="d">집단급식은 한 번의 오염이 대규모 발생으로 이어져 ‘제공 형태’ 보정과 손씻기·도구분리 권고를 추가했습니다.</div></div></div>
+        </div>
+
+        <footer>
+            ※ 일반적 위험 요인 기반 <b>참고·교육용</b> 도구입니다. 공식 지수는 기상청·식품의약품안전처 자료를 따르세요.<br>
+            실시간(자동)=Open-Meteo · 기상청=공공데이터포털 인증키 · 예측지도 poisonmap.mfds.go.kr<br>
+            <span style="opacity:.6;">© 2025 식품의약품안전처 식품안전정책국 · 식중독 위험도 계산기(시험 배포)</span>
+        </footer>
+    </div>
+
+    <div class="action-bar">
+        <div class="inner"><button class="btn-calculate" type="button" onclick="calculate()">⚡ 위험도 분석하기</button></div>
+    </div>
+
+    <script>
+
+    // ════════════════════════════════════════════════════════
+    //  지역 데이터 (Open-Meteo용 위경도 + 기상청 격자 nx/ny)
+    // ════════════════════════════════════════════════════════
+    const REGION_TREE = {
+        "서울":[["종로구",37.573,126.979],["중구",37.564,126.998],["용산구",37.532,126.99],["성동구",37.563,127.037],["광진구",37.538,127.082],["동대문구",37.574,127.04],["중랑구",37.606,127.093],["성북구",37.589,127.017],["강북구",37.64,127.011],["도봉구",37.669,127.047],["노원구",37.654,127.056],["은평구",37.603,126.929],["서대문구",37.579,126.937],["마포구",37.566,126.901],["양천구",37.517,126.866],["강서구",37.551,126.85],["구로구",37.495,126.887],["금천구",37.457,126.895],["영등포구",37.526,126.896],["동작구",37.512,126.939],["관악구",37.478,126.952],["서초구",37.484,127.033],["강남구",37.518,127.047],["송파구",37.515,127.106],["강동구",37.53,127.124]],
+        "부산":[["중구",35.106,129.032],["서구",35.098,129.024],["동구",35.129,129.045],["영도구",35.091,129.068],["부산진구",35.163,129.053],["동래구",35.205,129.084],["남구",35.137,129.084],["북구",35.197,128.99],["해운대구",35.163,129.164],["사하구",35.105,128.975],["금정구",35.243,129.092],["강서구",35.212,128.981],["연제구",35.176,129.08],["수영구",35.145,129.113],["사상구",35.152,128.991],["기장군",35.245,129.222]],
+        "대구":[["중구",35.869,128.606],["동구",35.887,128.635],["서구",35.872,128.559],["남구",35.846,128.598],["북구",35.886,128.583],["수성구",35.858,128.63],["달서구",35.83,128.533],["달성군",35.775,128.431],["군위군",36.243,128.573]],
+        "인천":[["중구",37.474,126.622],["동구",37.474,126.643],["미추홀구",37.464,126.65],["연수구",37.41,126.678],["남동구",37.447,126.731],["부평구",37.507,126.722],["계양구",37.537,126.738],["서구",37.545,126.676],["강화군",37.747,126.488],["옹진군",37.446,126.637]],
+        "광주":[["동구",35.146,126.923],["서구",35.152,126.89],["남구",35.133,126.902],["북구",35.174,126.912],["광산구",35.14,126.794]],
+        "대전":[["동구",36.312,127.455],["중구",36.325,127.421],["서구",36.355,127.384],["유성구",36.362,127.356],["대덕구",36.347,127.415]],
+        "울산":[["중구",35.569,129.332],["남구",35.544,129.33],["동구",35.505,129.417],["북구",35.582,129.361],["울주군",35.522,129.242]],
+        "세종":[["세종시",36.48,127.289]],
+        "경기":[["수원시",37.263,127.029],["성남시",37.42,127.127],["의정부시",37.738,127.034],["안양시",37.394,126.957],["부천시",37.504,126.766],["광명시",37.479,126.865],["평택시",36.992,127.113],["동두천시",37.903,127.06],["안산시",37.322,126.831],["고양시",37.658,126.832],["과천시",37.429,126.988],["구리시",37.594,127.13],["남양주시",37.636,127.216],["오산시",37.15,127.077],["시흥시",37.38,126.803],["군포시",37.361,126.935],["의왕시",37.345,126.968],["하남시",37.539,127.215],["용인시",37.241,127.178],["파주시",37.76,126.78],["이천시",37.272,127.435],["안성시",37.008,127.28],["김포시",37.615,126.716],["화성시",37.199,126.831],["광주시",37.429,127.255],["양주시",37.785,127.046],["포천시",37.895,127.2],["여주시",37.298,127.637],["연천군",38.097,127.075],["가평군",37.831,127.51],["양평군",37.492,127.488]],
+        "강원":[["춘천시",37.881,127.73],["원주시",37.342,127.92],["강릉시",37.752,128.876],["동해시",37.525,129.114],["태백시",37.164,128.986],["속초시",38.207,128.591],["삼척시",37.45,129.165],["홍천군",37.697,127.889],["횡성군",37.492,127.985],["영월군",37.184,128.462],["평창군",37.371,128.39],["정선군",37.38,128.661],["철원군",38.146,127.313],["화천군",38.106,127.708],["양구군",38.11,127.99],["인제군",38.07,128.17],["고성군",38.38,128.468],["양양군",38.075,128.619]],
+        "충북":[["청주시",36.642,127.489],["충주시",36.991,127.926],["제천시",37.133,128.191],["보은군",36.489,127.729],["옥천군",36.306,127.571],["영동군",36.175,127.776],["증평군",36.785,127.581],["진천군",36.855,127.435],["괴산군",36.815,127.787],["음성군",36.94,127.69],["단양군",36.985,128.366]],
+        "충남":[["천안시",36.815,127.114],["공주시",36.447,127.119],["보령시",36.333,126.613],["아산시",36.79,127.002],["서산시",36.785,126.45],["논산시",36.187,127.099],["계룡시",36.274,127.249],["당진시",36.89,126.646],["금산군",36.109,127.488],["부여군",36.276,126.91],["서천군",36.08,126.692],["청양군",36.459,126.802],["홍성군",36.601,126.661],["예산군",36.683,126.845],["태안군",36.745,126.298]],
+        "전북":[["전주시",35.824,127.148],["군산시",35.968,126.737],["익산시",35.948,126.958],["정읍시",35.57,126.856],["남원시",35.416,127.39],["김제시",35.804,126.881],["완주군",35.905,127.162],["진안군",35.792,127.425],["무주군",36.007,127.661],["장수군",35.647,127.521],["임실군",35.618,127.289],["순창군",35.374,127.137],["고창군",35.436,126.702],["부안군",35.732,126.733]],
+        "전남":[["목포시",34.812,126.392],["여수시",34.76,127.662],["순천시",34.951,127.487],["나주시",35.016,126.711],["광양시",34.94,127.696],["담양군",35.321,126.988],["곡성군",35.282,127.292],["구례군",35.202,127.463],["고흥군",34.611,127.285],["보성군",34.771,127.08],["화순군",35.064,126.986],["장흥군",34.682,126.907],["강진군",34.642,126.767],["해남군",34.573,126.599],["영암군",34.8,126.697],["무안군",34.99,126.481],["함평군",35.066,126.516],["영광군",35.277,126.512],["장성군",35.302,126.785],["완도군",34.311,126.755],["진도군",34.487,126.263],["신안군",34.833,126.351]],
+        "경북":[["포항시",36.019,129.343],["경주시",35.856,129.225],["김천시",36.14,128.114],["안동시",36.568,128.73],["구미시",36.12,128.344],["영주시",36.806,128.624],["영천시",35.973,128.939],["상주시",36.411,128.159],["문경시",36.587,128.187],["경산시",35.825,128.741],["의성군",36.353,128.697],["청송군",36.436,129.057],["영양군",36.667,129.112],["영덕군",36.415,129.366],["청도군",35.647,128.734],["고령군",35.726,128.263],["성주군",35.919,128.283],["칠곡군",35.996,128.402],["예천군",36.658,128.453],["봉화군",36.893,128.733],["울진군",36.993,129.4],["울릉군",37.484,130.906]],
+        "경남":[["창원시",35.228,128.681],["진주시",35.18,128.108],["통영시",34.854,128.433],["사천시",35.004,128.064],["김해시",35.228,128.889],["밀양시",35.504,128.747],["거제시",34.88,128.621],["양산시",35.335,129.037],["의령군",35.322,128.262],["함안군",35.272,128.406],["창녕군",35.545,128.492],["고성군",34.973,128.322],["남해군",34.838,127.892],["하동군",35.067,127.751],["산청군",35.415,127.873],["함양군",35.52,127.725],["거창군",35.687,127.909],["합천군",35.567,128.166]],
+        "제주":[["제주시",33.499,126.531],["서귀포시",33.254,126.56]]
+    };
+
+    // 평탄화: {sido, name, lat, lon}
+    const REGIONS = [];
+    Object.entries(REGION_TREE).forEach(([sido,arr])=> arr.forEach(([name,lat,lon])=> REGIONS.push({sido,name,lat,lon})));
+
+    const sidoSel = document.getElementById('sido');
+    const regionSel = document.getElementById('region');
+    Object.keys(REGION_TREE).forEach(sido=>{ const o=document.createElement('option'); o.value=sido; o.textContent=sido; sidoSel.appendChild(o); });
+    function fillRegions(sido){
+        regionSel.innerHTML='';
+        REGIONS.forEach((r,i)=>{ if(r.sido===sido){ const o=document.createElement('option'); o.value=i; o.textContent=r.name; regionSel.appendChild(o); } });
+    }
+    sidoSel.value='서울'; fillRegions('서울');
+    sidoSel.addEventListener('change', ()=> fillRegions(sidoSel.value));
+
+    // 좌표 → 가장 가까운 시군구 전역 인덱스
+    function nearestRegion(lat, lon){
+        let best=0, bestD=Infinity;
+        REGIONS.forEach((r,i)=>{ const d=(r.lat-lat)**2 + (r.lon-lon)**2; if(d<bestD){ bestD=d; best=i; } });
+        return best;
+    }
+    // 전역 인덱스로 시/도·시군구 두 셀렉트를 함께 설정
+    function selectRegion(idx){
+        const r = REGIONS[idx]; if(!r) return;
+        sidoSel.value = r.sido; fillRegions(r.sido); regionSel.value = idx;
+    }
+
+    // ── 자동연동 상태값 ──
+    const auto = { precip: 0, month: new Date().getMonth()+1, sky: '미연동' };
+
+    function seasonLabel(m){
+        if (m>=6 && m<=9) return '여름철(세균성 식중독 多)';
+        if (m===5 || m===10) return '환절기';
+        if (m>=11 || m<=2) return '겨울철(노로바이러스 多)';
+        return '봄철';
+    }
+    document.getElementById('season-note').textContent =
+        `※ 오늘은 ${auto.month}월 — ${seasonLabel(auto.month)}로 계절 가중이 자동 적용됩니다.`;
+
+    // ════════════════════════════════════════════════════════
+    //  데이터 소스 토글 (실시간/기상청)
+    // ════════════════════════════════════════════════════════
+    let weatherSource = 'openmeteo';
+    document.querySelectorAll('#source-toggle button').forEach(b=>{
+        b.addEventListener('click', ()=>{
+            document.querySelectorAll('#source-toggle button').forEach(x=>x.classList.remove('active'));
+            b.classList.add('active');
+            weatherSource = b.dataset.src;
+            document.getElementById('kma-key-row').classList.toggle('show', weatherSource==='kma');
+        });
+    });
+
+    // ════════════════════════════════════════════════════════
+    //  기상 불러오기
+    // ════════════════════════════════════════════════════════
+    const wrStatus = document.getElementById('wr-status');
+    function setStatus(msg, isErr){
+        wrStatus.textContent = msg;
+        wrStatus.classList.add('show');
+        wrStatus.classList.toggle('err', !!isErr);
+    }
+
+    document.getElementById('btn-fetch').addEventListener('click', ()=>{
+        const r = REGIONS[regionSel.value]; if(!r) return;
+        const g = dfs_xy_conv(r.lat, r.lon);
+        fetchWeather(r.lat, r.lon, g.nx, g.ny, `${r.sido} ${r.name}`);
+    });
+
+    document.getElementById('btn-geo').addEventListener('click', ()=>{
+        if(!navigator.geolocation){ setStatus('이 브라우저는 위치 기능을 지원하지 않습니다. 아래에서 지역을 선택해 주세요.', true); return; }
+        if(window.isSecureContext === false){
+            setStatus('위치 기능은 보안 연결(HTTPS·localhost)에서만 동작합니다. 파일을 더블클릭해서 연 경우(file://)나 미리보기에서는 차단됩니다. 지역을 선택해 “기상 불러오기”를 쓰거나 localhost로 실행하세요.', true);
+            return;
+        }
+        setStatus('내 위치를 확인하는 중…');
+        navigator.geolocation.getCurrentPosition(
+            pos=>{
+                const {latitude, longitude} = pos.coords;
+                const g = dfs_xy_conv(latitude, longitude);
+                const idx = nearestRegion(latitude, longitude);
+                selectRegion(idx);                              // 시/도·시군구 자동 변경
+                fetchWeather(latitude, longitude, g.nx, g.ny, `내 위치 (${REGIONS[idx].sido} ${REGIONS[idx].name} 부근)`);
+            },
+            err=>{
+                const m = {
+                    1:'위치 권한이 거부됐습니다. 주소창의 위치 권한을 “허용”으로 바꿔주세요.',
+                    2:'위치를 확인할 수 없습니다. 기기의 위치 서비스가 꺼져 있을 수 있어요.',
+                    3:'위치 확인이 시간 초과됐습니다.'
+                }[err && err.code] || '위치를 가져오지 못했습니다.';
+                setStatus(m + ' 대신 지역을 선택해 “기상 불러오기”를 사용하세요.', true);
+            },
+            { enableHighAccuracy:false, timeout:8000, maximumAge:60000 }
+        );
+    });
+
+    async function fetchWeather(lat, lon, nx, ny, placeName){
+        setStatus('기상 정보를 불러오는 중…');
+        try {
+            let data;
+            if (weatherSource === 'kma') {
+                data = await fetchKMA(nx, ny);
+                if (!data) { // 실패 시 자동 폴백
+                    setStatus('기상청 직접 호출에 실패해 실시간(자동) 소스로 전환합니다…');
+                    data = await fetchOpenMeteo(lat, lon);
+                    data.source = 'Open-Meteo (자동 전환)';
+                }
+            } else {
+                data = await fetchOpenMeteo(lat, lon);
+            }
+            applyWeather(data, placeName);
+        } catch (e) {
+            const timeout = e && e.name === 'AbortError';
+            const net = e && (e.name === 'TypeError' || /fetch|network|load failed|연결/i.test(e.message || ''));
+            let msg;
+            if (timeout) {
+                msg = '기상 서버 응답이 지연돼 중단했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.';
+            } else if (net) {
+                msg = '외부 기상 서버에 연결하지 못했습니다. 채팅 미리보기나 파일 더블클릭(file://) 환경에서는 외부 연결이 차단됩니다 — 파일을 내려받아 localhost(예: python -m http.server)나 HTTPS에서 열면 동작합니다. 지금은 온도·습도를 직접 입력해도 분석됩니다.';
+            } else {
+                msg = '기상 정보를 불러오지 못했습니다(' + ((e && e.message) || '알 수 없는 오류') + '). 값을 직접 입력해 주세요.';
+            }
+            setStatus(msg, true);
+        }
+    }
+
+    // Open-Meteo (무키·CORS 허용)
+    async function fetchOpenMeteo(lat, lon){
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+            + `&current=temperature_2m,relative_humidity_2m,precipitation,weather_code&timezone=Asia%2FSeoul`;
+        const ctrl = new AbortController();
+        const timer = setTimeout(()=> ctrl.abort(), 8000);
+        let res;
+        try { res = await fetch(url, { signal: ctrl.signal }); }
+        finally { clearTimeout(timer); }
+        if(!res.ok) throw new Error('기상 서버 오류 HTTP ' + res.status);
+        const j = await res.json();
+        const c = j.current;
+        return {
+            temp: c.temperature_2m,
+            humid: c.relative_humidity_2m,
+            precip: c.precipitation ?? 0,
+            sky: wmoText(c.weather_code),
+            time: c.time,
+            source: 'Open-Meteo 실시간'
+        };
+    }
+
+    // 기상청 초단기실황 (data.go.kr 인증키 필요, CORS 차단 가능)
+    async function fetchKMA(nx, ny){
+        const key = document.getElementById('kma-key').value.trim();
+        if(!key){ setStatus('기상청 인증키를 입력하거나 실시간(자동) 소스를 사용하세요.', true); return null; }
+        const now = new Date();
+        // 초단기실황은 매시각 발표, 약 40분 후 제공 → 안전하게 1시간 전 기준
+        now.setMinutes(now.getMinutes() - 40);
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth()+1).padStart(2,'0');
+        const dd = String(now.getDate()).padStart(2,'0');
+        const hh = String(now.getHours()).padStart(2,'0');
+        const base_date = `${yyyy}${mm}${dd}`, base_time = `${hh}00`;
+        const url = `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst`
+            + `?serviceKey=${encodeURIComponent(key)}&numOfRows=20&pageNo=1&dataType=JSON`
+            + `&base_date=${base_date}&base_time=${base_time}&nx=${nx}&ny=${ny}`;
+        try {
+            const res = await fetch(url);
+            const j = await res.json();
+            const items = j?.response?.body?.items?.item;
+            if(!items) return null;
+            const map = {}; items.forEach(it=> map[it.category]=it.obsrValue);
+            const pty = {'0':'없음','1':'비','2':'비/눈','3':'눈','5':'빗방울','6':'빗방울/눈날림','7':'눈날림'}[map.PTY] || '–';
+            return {
+                temp: parseFloat(map.T1H),
+                humid: parseFloat(map.REH),
+                precip: (map.RN1 === '강수없음' || map.RN1==null) ? 0 : parseFloat(map.RN1) || 0,
+                sky: pty,
+                time: `${base_date.slice(4,6)}/${base_date.slice(6,8)} ${base_time.slice(0,2)}시 실황`,
+                source: '기상청 초단기실황'
+            };
+        } catch(e){ return null; }
+    }
+
+    function applyWeather(d, placeName){
+        if(d.temp!=null && !isNaN(d.temp)){ document.getElementById('temperature').value = d.temp; document.getElementById('tag-temp').style.display='inline-block'; }
+        if(d.humid!=null && !isNaN(d.humid)){ document.getElementById('humidity').value = d.humid; document.getElementById('tag-humid').style.display='inline-block'; }
+        auto.precip = d.precip ?? 0;
+        auto.sky = d.sky ?? '–';
+
+        document.getElementById('wr-temp').textContent = (d.temp!=null?d.temp:'–') + '°C';
+        document.getElementById('wr-humid').textContent = (d.humid!=null?d.humid:'–') + '%';
+        document.getElementById('wr-precip').textContent = (d.precip ?? 0) + ' mm';
+        document.getElementById('wr-sky').textContent = d.sky ?? '–';
+        document.getElementById('wr-meta').textContent = `📍 ${placeName} · 출처: ${d.source}${d.time? ' · '+d.time : ''}`;
+        document.getElementById('weather-readout').classList.add('show');
+        setStatus(`완료 — ${placeName}의 기상이 온도·습도 칸에 입력됐습니다. 필요하면 직접 수정하세요.`);
+    }
+
+    function wmoText(code){
+        const m = {0:'맑음',1:'대체로 맑음',2:'구름 조금',3:'흐림',45:'안개',48:'서리안개',
+            51:'약한 이슬비',53:'이슬비',55:'강한 이슬비',61:'약한 비',63:'비',65:'강한 비',
+            71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',
+            95:'천둥번개',96:'천둥번개·우박',99:'심한 뇌우'};
+        return m[code] ?? '–';
+    }
+
+    // 기상청 격자 변환 (Lambert Conformal Conic, dfs_xy_conv)
+    function dfs_xy_conv(lat, lon){
+        const RE=6371.00877, GRID=5.0, SLAT1=30.0, SLAT2=60.0, OLON=126.0, OLAT=38.0, XO=43, YO=136;
+        const DEGRAD=Math.PI/180.0, re=RE/GRID;
+        const slat1=SLAT1*DEGRAD, slat2=SLAT2*DEGRAD, olon=OLON*DEGRAD, olat=OLAT*DEGRAD;
+        let sn=Math.tan(Math.PI*0.25+slat2*0.5)/Math.tan(Math.PI*0.25+slat1*0.5);
+        sn=Math.log(Math.cos(slat1)/Math.cos(slat2))/Math.log(sn);
+        let sf=Math.tan(Math.PI*0.25+slat1*0.5); sf=Math.pow(sf,sn)*Math.cos(slat1)/sn;
+        let ro=Math.tan(Math.PI*0.25+olat*0.5); ro=re*sf/Math.pow(ro,sn);
+        let ra=Math.tan(Math.PI*0.25+(lat*DEGRAD)*0.5); ra=re*sf/Math.pow(ra,sn);
+        let theta=lon*DEGRAD-olon;
+        if(theta>Math.PI) theta-=2*Math.PI; if(theta<-Math.PI) theta+=2*Math.PI; theta*=sn;
+        return { nx: Math.floor(ra*Math.sin(theta)+XO+0.5), ny: Math.floor(ro-ra*Math.cos(theta)+YO+0.5) };
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  음식 데이터베이스 (원본 유지)
+    // ════════════════════════════════════════════════════════
+    const foodDatabase = [
+        { name:'회(생선회)', category:'수산물', riskLevel:5, desc:'비브리오균, 아니사키스 등 감염 위험이 매우 높음' },
+        { name:'육회', category:'육류', riskLevel:5, desc:'살모넬라균, 대장균 O157:H7 감염 위험' },
+        { name:'생굴', category:'수산물', riskLevel:5, desc:'노로바이러스, 비브리오균 감염 우려' },
+        { name:'날계란', category:'계란류', riskLevel:5, desc:'살모넬라균 감염 위험이 매우 높음' },
+        { name:'새우', category:'수산물', riskLevel:5, desc:'장염비브리오균 오염 가능성 높음' },
+        { name:'김밥', category:'가공식품', riskLevel:4, desc:'다양한 재료 혼합으로 교차오염 위험이 높음' },
+        { name:'도시락', category:'가공식품', riskLevel:4, desc:'장시간 상온 보관 시 세균 급증' },
+        { name:'샌드위치', category:'가공식품', riskLevel:4, desc:'야채·소스류 혼합으로 세균 번식 용이' },
+        { name:'초밥', category:'수산물', riskLevel:4, desc:'생선 + 밥 조합으로 세균 번식 위험 높음' },
+        { name:'계란말이', category:'계란류', riskLevel:4, desc:'불완전 가열 시 살모넬라균 위험' },
+        { name:'크림빵', category:'빵·과자', riskLevel:4, desc:'크림류 충전물의 세균 번식 용이' },
+        { name:'케이크', category:'빵·과자', riskLevel:4, desc:'생크림 등 유제품 성분의 변질 위험' },
+        { name:'우유', category:'유제품', riskLevel:4, desc:'리스테리아균, 대장균 감염 위험' },
+        { name:'치킨', category:'육류', riskLevel:4, desc:'캄필로박터균, 살모넬라균 위험' },
+        { name:'비빔밥', category:'밥류', riskLevel:3, desc:'다양한 나물의 교차오염 가능' },
+        { name:'불고기', category:'육류', riskLevel:3, desc:'조리 후 장시간 보관 시 위험 증가' },
+        { name:'떡볶이', category:'분식류', riskLevel:3, desc:'전분질 식품으로 세균 번식 용이' },
+        { name:'잡채', category:'반찬류', riskLevel:3, desc:'당면·야채 혼합으로 수분 활성도 높음' },
+        { name:'샐러드', category:'채소류', riskLevel:3, desc:'세척 불충분 시 기생충·대장균 위험' },
+        { name:'두부', category:'콩류', riskLevel:3, desc:'수분 함량 높아 세균 번식 용이' },
+        { name:'어묵', category:'수산가공', riskLevel:3, desc:'수산물 가공품으로 상온 보관 시 위험' },
+        { name:'냉면', category:'면류', riskLevel:3, desc:'육수·면의 세균 번식 가능' },
+        { name:'만두', category:'분식류', riskLevel:3, desc:'속재료 오염 시 위험 증가' },
+        { name:'된장찌개', category:'찌개류', riskLevel:3, desc:'재가열 부족 시 바실러스균 위험' },
+        { name:'카레', category:'밥류', riskLevel:3, desc:'웰치균(클로스트리디움) 증식 주의' },
+        { name:'볶음밥', category:'밥류', riskLevel:3, desc:'바실러스 세레우스균 주의' },
+        { name:'국수', category:'면류', riskLevel:3, desc:'면류 상온 보관 시 세균 번식' },
+        { name:'순대', category:'육가공', riskLevel:3, desc:'내장류 포함으로 위생 관리 중요' },
+        { name:'족발', category:'육류', riskLevel:3, desc:'조리 후 상온 방치 시 위험' },
+        { name:'요거트', category:'유제품', riskLevel:3, desc:'유산균 외 유해균 증식 가능' },
+        { name:'김치', category:'발효식품', riskLevel:2, desc:'발효식품으로 유해균 억제 효과' },
+        { name:'라면', category:'면류', riskLevel:2, desc:'끓여서 조리하므로 비교적 안전' },
+        { name:'구운 생선', category:'수산물', riskLevel:2, desc:'충분히 가열되어 비교적 안전' },
+        { name:'밥', category:'밥류', riskLevel:2, desc:'갓 지은 밥은 안전하나 상온 방치 주의' },
+        { name:'미역국', category:'국류', riskLevel:2, desc:'끓인 국물로 비교적 안전' },
+        { name:'김치찌개', category:'찌개류', riskLevel:2, desc:'고온 조리로 비교적 안전' },
+        { name:'피자', category:'빵류', riskLevel:2, desc:'고온 오븐 조리로 비교적 안전' },
+        { name:'빵', category:'빵류', riskLevel:2, desc:'건조한 빵류는 위험도 낮음' },
+        { name:'감자', category:'채소류', riskLevel:2, desc:'가열 조리 시 안전' },
+        { name:'고구마', category:'채소류', riskLevel:2, desc:'가열 조리 시 안전' },
+        { name:'통조림', category:'가공식품', riskLevel:1, desc:'밀봉·멸균 처리되어 안전' },
+        { name:'건조식품', category:'가공식품', riskLevel:1, desc:'수분 활성도가 낮아 세균 번식 어려움' },
+        { name:'과일', category:'과일류', riskLevel:1, desc:'껍질 있는 과일은 비교적 안전' },
+        { name:'견과류', category:'가공식품', riskLevel:1, desc:'건조 상태로 세균 번식 어려움' },
+        { name:'사탕', category:'과자류', riskLevel:1, desc:'설탕 함량 높아 세균 번식 억제' },
+        { name:'물', category:'음료', riskLevel:1, desc:'정수 처리된 물은 안전' },
+        { name:'차', category:'음료', riskLevel:1, desc:'끓인 물로 우려내어 안전' },
+        { name:'햄버거', category:'패스트푸드', riskLevel:4, desc:'분쇄육 패티의 대장균 O157 위험, 채소·소스 혼합으로 교차오염' },
+        { name:'핫도그', category:'패스트푸드', riskLevel:3, desc:'가공육·소스로 세균 번식 용이' },
+        { name:'감자튀김', category:'패스트푸드', riskLevel:2, desc:'고온 튀김으로 비교적 안전하나 방치 시 눅눅·오염' },
+        { name:'돈까스', category:'튀김류', riskLevel:3, desc:'돼지고기 불완전 가열·식은 뒤 재가열 주의' },
+        { name:'탕수육', category:'튀김류', riskLevel:3, desc:'소스·고기 혼합, 식은 후 위험 증가' },
+        { name:'치즈', category:'유제품', riskLevel:3, desc:'연성치즈는 리스테리아균 위험' },
+        { name:'아이스크림', category:'유제품', riskLevel:3, desc:'유제품으로 살모넬라 등 오염 가능' },
+        { name:'연어', category:'수산물', riskLevel:4, desc:'생연어는 기생충·리스테리아 위험' },
+        { name:'참치회', category:'수산물', riskLevel:4, desc:'생참치는 히스타민·세균 번식 위험' },
+        { name:'고등어', category:'수산물', riskLevel:4, desc:'부패 시 히스타민(알레르기성) 중독 위험 높음' },
+        { name:'회덮밥', category:'수산물', riskLevel:4, desc:'생선회+밥 조합으로 세균 번식 위험 높음' },
+        { name:'물회', category:'수산물', riskLevel:4, desc:'생선·해산물 생식으로 비브리오 위험' },
+        { name:'낙지', category:'수산물', riskLevel:4, desc:'생낙지 등 장염비브리오 위험' },
+        { name:'조개', category:'수산물', riskLevel:4, desc:'패류로 노로바이러스·비브리오 위험' },
+        { name:'훈제연어', category:'수산물', riskLevel:3, desc:'비가열 훈제로 리스테리아 위험' },
+        { name:'곱창', category:'육류', riskLevel:4, desc:'내장류로 위생 관리가 매우 중요' },
+        { name:'삼겹살', category:'육류', riskLevel:3, desc:'돼지고기 불완전 가열 시 위험' },
+        { name:'닭갈비', category:'육류', riskLevel:3, desc:'닭고기 캄필로박터·살모넬라 주의' },
+        { name:'보쌈', category:'육류', riskLevel:3, desc:'수육 조리 후 상온 방치 주의' },
+        { name:'햄', category:'육가공', riskLevel:3, desc:'가공육으로 개봉 후 세균 번식' },
+        { name:'소시지', category:'육가공', riskLevel:3, desc:'가공육, 보관·재가열 주의' },
+        { name:'계란프라이', category:'계란류', riskLevel:3, desc:'반숙 시 살모넬라균 위험' },
+        { name:'짜장면', category:'면류', riskLevel:3, desc:'면·소스 상온 보관 시 세균 번식' },
+        { name:'짬뽕', category:'면류', riskLevel:3, desc:'해산물 포함으로 비브리오 주의' },
+        { name:'마라탕', category:'면류', riskLevel:3, desc:'다양한 재료·해산물 혼합으로 위험' },
+        { name:'쌀국수', category:'면류', riskLevel:3, desc:'육수·면 상온 보관 시 위험' },
+        { name:'파스타', category:'면류', riskLevel:3, desc:'크림·해산물 소스의 세균 번식' },
+        { name:'우동', category:'면류', riskLevel:3, desc:'면·육수 보관 시 주의' },
+        { name:'칼국수', category:'면류', riskLevel:3, desc:'면·해물 육수 보관 시 주의' },
+        { name:'떡', category:'떡류', riskLevel:3, desc:'전분질로 바실러스 세레우스 증식 용이' },
+        { name:'토스트', category:'빵류', riskLevel:2, desc:'구워서 비교적 안전하나 토핑 주의' },
+        { name:'도넛', category:'빵·과자', riskLevel:2, desc:'건조한 편이나 크림 충전물은 위험' },
+        { name:'딸기', category:'과일류', riskLevel:3, desc:'표면 세척 불충분 시 노로바이러스·잔류물 위험' },
+        { name:'콩나물', category:'채소류', riskLevel:2, desc:'세척·가열 부족 시 오염 가능' },
+        { name:'시금치', category:'채소류', riskLevel:3, desc:'생채소로 대장균·세척 주의' },
+    ];
+
+    // ── 음식 자동완성 ──
+    const foodInput = document.getElementById('food');
+    const suggestionsBox = document.getElementById('food-suggestions');
+    foodInput.addEventListener('input', function(){
+        const q=this.value.trim().toLowerCase();
+        if(q.length===0){ suggestionsBox.classList.remove('show'); return; }
+        const matches = foodDatabase.filter(f=> f.name.toLowerCase().includes(q)||f.category.toLowerCase().includes(q));
+        if(matches.length===0){
+            suggestionsBox.innerHTML = `<div class="food-suggestion-item" style="justify-content:center;color:var(--text-muted);cursor:default;">검색 결과가 없습니다. 직접 입력 후 분석하세요.</div>`;
+            suggestionsBox.classList.add('show'); return;
+        }
+        suggestionsBox.innerHTML = matches.map(f=>`
+            <div class="food-suggestion-item" onclick="selectFood('${f.name}')">
+                <span class="food-name">${f.name}</span><span class="food-category">${f.category}</span>
+            </div>`).join('');
+        suggestionsBox.classList.add('show');
+    });
+    foodInput.addEventListener('focus', function(){ if(this.value.trim().length>0) this.dispatchEvent(new Event('input')); });
+    document.addEventListener('click', e=>{ if(!e.target.closest('.food-input-container')) suggestionsBox.classList.remove('show'); });
+    function selectFood(name){ foodInput.value=name; suggestionsBox.classList.remove('show'); }
+
+    // ════════════════════════════════════════════════════════
+    //  위험도 계산 로직
+    // ════════════════════════════════════════════════════════
+    function getTemperatureRisk(t){
+        if(t<0) return 5; if(t<5) return 10; if(t<10) return 20; if(t<15) return 30;
+        if(t<20) return 40; if(t<25) return 55; if(t<30) return 70; if(t<35) return 85;
+        if(t<40) return 95; if(t<45) return 90; if(t<50) return 75; if(t<60) return 50; return 15;
+    }
+    function getHumidityRisk(h){
+        if(h<30) return 10; if(h<40) return 20; if(h<50) return 35; if(h<60) return 50;
+        if(h<70) return 65; if(h<80) return 80; if(h<90) return 90; return 95;
+    }
+    function getFoodRisk(name){
+        const f = foodDatabase.find(x=>x.name===name);
+        const map = {1:15,2:35,3:55,4:75,5:95};
+        if(f) return { score: map[f.riskLevel], food:f };
+        return { score:50, food:{name:name, category:'기타', riskLevel:3, desc:'등록되지 않은 음식입니다. 일반 기준으로 분석합니다.'} };
+    }
+    // 시간-온도 노출 (가장 영향 큰 변수)
+    function getStorageRisk(hours, method, temp){
+        const tf = temp>=30?1.4 : temp>=20?1.0 : temp>=10?0.6 : 0.3;
+        let s;
+        switch(method){
+            case 'room':    s = hours*tf*12; break;        // 상온: 온도 가중
+            case 'icebox':  s = hours*4; s=Math.min(s,55); break;
+            case 'fridge':  s = hours*2; s=Math.min(s,40); break;
+            case 'freezer': s = hours*0.5; s=Math.min(s,15); break;
+            case 'hot':     s = hours*1.5; s=Math.min(s,25); break;
+            default:        s = hours*tf*12;
+        }
+        return Math.max(0, Math.min(100, Math.round(s)));
+    }
+    // 가열 상태 → 배수(modifier): 충분가열은 위험을 크게 낮추고, 날것은 높임
+    function heatMod(state){ return state==='full' ? 0.6 : state==='raw' ? 1.3 : 1.0; }
+    // 환경(계절·강수·집단급식) → 배수(modifier)
+    function envMod(precip, month, mass){
+        let sf = (month>=6 && month<=9) ? 1.18         // 여름: 세균성 급증
+               : (month===5 || month===10) ? 1.06      // 환절기
+               : (month>=11 || month<=2) ? 1.04         // 겨울: 노로바이러스
+               : 0.96;                                  // 봄
+        let m = sf * (1 + Math.min(0.15, (precip||0)*0.02)) * (mass==='mass' ? 1.12 : 1.0);
+        return Math.max(0.85, Math.min(1.5, m));
+    }
+
+    // 기본위험(0~100): 온도·습도·음식·보관의 가중합. 가열·환경은 배수로 곱함
+    const BW = { temp:0.30, humid:0.12, food:0.28, storage:0.30 };
+
+    // ── 4단계 등급 (관심·주의·경고·위험) · 분포 기반 경계 30/50/70 ──
+    const TIERS = [
+        { key:'low',      label:'관심', emoji:'🟢', color:'#16a34a', cls:'t-low' },
+        { key:'moderate', label:'주의', emoji:'🟡', color:'#ca8a04', cls:'t-moderate' },
+        { key:'high',     label:'경고', emoji:'🟠', color:'#ea580c', cls:'t-high' },
+        { key:'danger',   label:'위험', emoji:'🔴', color:'#dc2626', cls:'t-danger' },
+    ];
+    function tierOf(score){
+        const i = score>=70 ? 3 : score>=50 ? 2 : score>=30 ? 1 : 0;
+        return Object.assign({ idx:i }, TIERS[i]);
+    }
+    let radarChart=null, contribChart=null;
+
+    function calculate(){
+        const temp = parseFloat(document.getElementById('temperature').value);
+        const humidity = parseFloat(document.getElementById('humidity').value);
+        const foodName = document.getElementById('food').value.trim();
+        const hours = parseFloat(document.getElementById('storage-hours').value) || 0;
+        const method = document.getElementById('storage-method').value;
+        const heatState = document.getElementById('heat-state').value;
+        const mass = document.getElementById('mass-catering').value;
+
+        if(isNaN(temp)){ shakeInput('temperature'); return; }
+        if(isNaN(humidity)||humidity<0||humidity>100){ shakeInput('humidity'); return; }
+        if(!foodName){ shakeInput('food'); return; }
+
+        const s = {
+            temp: getTemperatureRisk(temp),
+            humid: getHumidityRisk(humidity),
+            food: getFoodRisk(foodName).score,
+            storage: getStorageRisk(hours, method, temp),
+            hMod: heatMod(heatState),
+            eMod: envMod(auto.precip, auto.month, mass)
+        };
+        const food = getFoodRisk(foodName).food;
+
+        // 기본위험(0~100) → 가열·환경 배수 적용 → 최종(0~100)
+        const base = Math.round(s.temp*BW.temp + s.humid*BW.humid + s.food*BW.food + s.storage*BW.storage);
+        const total = Math.max(0, Math.min(100, Math.round(base * s.hMod * s.eMod)));
+
+        updateTrafficLight(total);
+        updateGauge(total);
+        renderDetails(s, base, total);
+        renderCharts(s);
+        renderGrowthCurve(temp);
+        renderFoodInfo(food);
+        renderTips({temp,humidity,hours,method,heatState,mass,food,total, precip:auto.precip, month:auto.month});
+
+        // ── 조회 기록 적재(관리자 통계용). 서버가 없으면 조용히 무시 ──
+        const level = tierOf(total).key;   // low / moderate / high / danger
+        const _cr = REGIONS[regionSel.value] || {};
+        const regionName = _cr.sido ? `${_cr.sido} ${_cr.name}` : '미상';
+        logQuery(foodName, regionName, total, level);
+
+        const rs = document.getElementById('result-section');
+        rs.classList.add('show');
+        setTimeout(()=> rs.scrollIntoView({behavior:'smooth', block:'start'}), 250);
+    }
+
+    // ▼▼▼ 여기에 구글 Apps Script 웹앱 URL을 붙여넣으세요 (배포 후 받는 .../exec 주소) ▼▼▼
+    const LOG_ENDPOINT = 'https://script.google.com/macros/s/AKfycby4Cn9qKw9AmujtXuwPpIYADN27Rz14UZQjyncDu6_X3ZcogHy30zQOLQx4Kr3GnWnpEQ/exec';
+    // ▲▲▲ 예: https://script.google.com/macros/s/AKfycb.../exec ▲▲▲
+    function logQuery(food, region, score, level){
+        if(!LOG_ENDPOINT || LOG_ENDPOINT.indexOf('http')!==0) return;   // URL 미설정 시 조용히 무시
+        try {
+            // Content-Type을 지정하지 않아(기본 text/plain) 프리플라이트가 발생하지 않음
+            fetch(LOG_ENDPOINT, {
+                method:'POST',
+                mode:'no-cors',                                  // 기록은 응답을 읽지 않음(fire-and-forget)
+                body: JSON.stringify({ food, region, score, level }),
+                keepalive: true
+            }).catch(()=>{});
+        } catch(e){}
+    }
+
+    function shakeInput(id){
+        const el=document.getElementById(id);
+        el.style.borderColor='var(--red)'; el.style.animation='shake 0.4s'; el.focus();
+        setTimeout(()=>{ el.style.borderColor=''; el.style.animation=''; }, 500);
+    }
+    const shakeStyle=document.createElement('style');
+    shakeStyle.textContent=`@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-8px);}50%{transform:translateX(8px);}75%{transform:translateX(-4px);}}`;
+    document.head.appendChild(shakeStyle);
+
+    // ── 신호등 ──
+    function updateTrafficLight(score){
+        const t = tierOf(score);
+        const lvl=document.getElementById('risk-level-text'), sc=document.getElementById('risk-score');
+        const segs=document.querySelectorAll('#level-meter .level-seg');
+        segs.forEach(seg=> seg.classList.remove('active'));
+        lvl.className='risk-level-text';
+        setTimeout(()=>{
+            segs.forEach(seg=>{ if(seg.dataset.tier===t.key) seg.classList.add('active'); });
+            lvl.textContent = t.emoji + ' ' + t.label;
+            lvl.classList.add('show', t.cls);
+            sc.textContent = `위험지수 ${score}점 / 100 · ${t.idx+1}단계`;
+            sc.classList.add('show');
+        },100);
+    }
+
+    // ── 게이지 ──
+    const GAUGE_LEN = Math.PI*90; // 반원 길이
+    function updateGauge(score){
+        const fill=document.getElementById('gauge-fill');
+        fill.style.strokeDasharray = GAUGE_LEN;
+        fill.style.strokeDashoffset = GAUGE_LEN;
+        const num=document.getElementById('gauge-num');
+        num.setAttribute('fill', tierOf(score).color);
+        setTimeout(()=>{ fill.style.strokeDashoffset = GAUGE_LEN*(1-score/100); }, 200);
+        // 숫자 카운트업
+        let cur=0; const step=Math.max(1,Math.round(score/40));
+        const iv=setInterval(()=>{ cur+=step; if(cur>=score){cur=score;clearInterval(iv);} num.textContent=cur; }, 22);
+    }
+
+    // ── 상세 점수 ──
+    function renderDetails(s, base, total){
+        const set=(id,v)=>document.getElementById(id).innerHTML=`${v}<span class="unit">점</span>`;
+        set('d-temp',s.temp); set('d-humid',s.humid); set('d-food',s.food); set('d-storage',s.storage);
+        const fmtMod=(id,m)=>{ const e=document.getElementById(id);
+            e.innerHTML = '×'+m.toFixed(2);
+            e.style.color = m<1 ? '#16a34a' : m>1 ? '#dc2626' : 'var(--text)'; };
+        fmtMod('d-heat', s.hMod); fmtMod('d-env', s.eMod);
+        const cf=document.getElementById('calc-flow');
+        if(cf) cf.innerHTML = `기본위험 <b>${base}</b> &nbsp;×&nbsp; 가열 <b>${s.hMod.toFixed(2)}</b> &nbsp;×&nbsp; 환경 <b>${s.eMod.toFixed(2)}</b> &nbsp;=&nbsp; <b>${total}</b>점`;
+    }
+
+    // ── 차트 (레이더 + 기여도) ──
+    function renderCharts(s){
+        if(typeof Chart==='undefined') return; // CDN 미로딩 시 무시
+        Chart.defaults.color = '#4a6357';
+        Chart.defaults.font.family = "'Noto Sans KR', sans-serif";
+        const labels=['온도','습도','음식','보관'];
+        const vals=[s.temp,s.humid,s.food,s.storage];
+        const weighted=[s.temp*BW.temp, s.humid*BW.humid, s.food*BW.food, s.storage*BW.storage].map(v=>+v.toFixed(1));
+
+        if(radarChart) radarChart.destroy();
+        radarChart = new Chart(document.getElementById('radar-chart'), {
+            type:'radar',
+            data:{ labels, datasets:[{ label:'위험 점수', data:vals,
+                backgroundColor:'rgba(34,197,94,0.18)', borderColor:'#16a34a', borderWidth:2,
+                pointBackgroundColor:'#16a34a', pointRadius:3 }]},
+            options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+                scales:{ r:{ min:0, max:100, ticks:{stepSize:25, backdropColor:'transparent', color:'#8aa194', font:{size:9}},
+                    grid:{color:'rgba(16,101,52,0.12)'}, angleLines:{color:'rgba(16,101,52,0.12)'},
+                    pointLabels:{color:'#2f4a3c', font:{size:12}} } } }
+        });
+
+        const bw=['temp','humid','food','storage'];
+        const barColors = weighted.map(v=> v>=22?'#dc2626' : v>=14?'#ea580c' : '#16a34a');
+        if(contribChart) contribChart.destroy();
+        contribChart = new Chart(document.getElementById('contrib-chart'), {
+            type:'bar',
+            data:{ labels, datasets:[{ label:'기여 점수', data:weighted, backgroundColor:barColors, borderRadius:6 }]},
+            options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+                plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>`기본위험 기여 ${c.raw}점 (가중치 ${Math.round(BW[bw[c.dataIndex]]*100)}%)`}}},
+                scales:{ x:{min:0,max:32, grid:{color:'rgba(16,101,52,0.1)'}, ticks:{color:'#8aa194'}},
+                    y:{ grid:{display:false}, ticks:{color:'#2f4a3c'}} } }
+        });
+    }
+
+    // ── 세균 증식 위험 곡선 (SVG) ──
+    function growthRisk(t){ // 0~1 상대 위험
+        if(t<=4) return 0.04; if(t>=60) return 0.02;
+        // 4~40 상승, 40 피크, 40~57 하강
+        if(t<=40) return 0.04 + 0.96*Math.pow((t-4)/36, 1.4);
+        return Math.max(0.02, 1 - (t-40)/20*0.95);
+    }
+    function renderGrowthCurve(curTemp){
+        const svg=document.getElementById('growth-svg');
+        const W=600,H=200, padL=8,padR=8,padT=12,padB=24;
+        const x=t=> padL + (t/60)*(W-padL-padR);
+        const y=r=> (H-padB) - r*(H-padT-padB);
+        let line='', area=`M${x(0)},${H-padB} `;
+        for(let t=0;t<=60;t++){ const px=x(t), py=y(growthRisk(t)); line += (t===0?'M':'L')+px+','+py+' '; area += `L${px},${py} `; }
+        area += `L${x(60)},${H-padB} Z`;
+        const ct = Math.max(-5, Math.min(60, isNaN(curTemp)?20:curTemp));
+        const cx=x(Math.max(0,ct)), cy=y(growthRisk(Math.max(0,ct)));
+        // Danger Zone 음영(5~57)
+        const dzx1=x(5), dzx2=x(57);
+        svg.innerHTML = `
+            <defs><linearGradient id="growthGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+            </linearGradient></defs>
+            <rect x="${dzx1}" y="${padT}" width="${dzx2-dzx1}" height="${H-padT-padB}" fill="rgba(239,68,68,0.05)"/>
+            <line class="growth-axis" x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}"/>
+            ${[0,10,20,30,40,50,60].map(t=>`<line class="growth-grid" x1="${x(t)}" y1="${padT}" x2="${x(t)}" y2="${H-padB}"/>
+                <text class="growth-label" x="${x(t)}" y="${H-8}" text-anchor="middle">${t}℃</text>`).join('')}
+            <path class="growth-area" d="${area}"/>
+            <path class="growth-line" d="${line}"/>
+            <line class="growth-marker" x1="${cx}" y1="${padT}" x2="${cx}" y2="${H-padB}"/>
+            <circle class="growth-dot" cx="${cx}" cy="${cy}" r="5"/>
+            <text class="growth-cur" x="${Math.min(W-50,Math.max(20,cx))}" y="${padT+12}" text-anchor="middle">현재 ${isNaN(curTemp)?'-':curTemp}℃</text>
+        `;
+    }
+
+    // ── 음식 정보 ──
+    function renderFoodInfo(food){
+        const cls = food.riskLevel>=4?'high':food.riskLevel>=3?'medium':'low';
+        const lab = food.riskLevel>=4?'고위험 식품':food.riskLevel>=3?'중위험 식품':'저위험 식품';
+        document.getElementById('food-info-display').innerHTML = `
+            <div style="padding:18px;background:var(--bg-soft);border:1px solid var(--border);border-radius:14px;">
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap;">
+                    <strong style="font-size:16px;">${food.name}</strong>
+                    <span class="food-risk-tag ${cls}">${lab}</span>
+                </div>
+                <p style="font-size:14px;color:var(--text-secondary);line-height:1.6;">
+                    <span style="color:var(--text-muted);">분류:</span> ${food.category} &nbsp;|&nbsp; ${food.desc}
+                </p>
+            </div>`;
+    }
+
+    // ── 권고 사항 ──
+    function renderTips(p){
+        const tips=[];
+        if(p.temp>=35) tips.push({i:'🌡️',t:`현재 온도(${p.temp}°C)는 세균이 가장 빠르게 번식하는 구간입니다. <strong>상온 2시간 이상 방치 금지.</strong>`});
+        else if(p.temp>=25) tips.push({i:'🌡️',t:`현재 온도(${p.temp}°C)에서는 세균 증식이 활발합니다. <strong>조리 후 1시간 이내 섭취</strong> 권장.`});
+        else if(p.temp>=15) tips.push({i:'🌡️',t:`현재 온도(${p.temp}°C)에서도 증식이 가능합니다. 장시간 보관 시 <strong>냉장(5°C 이하)</strong>.`});
+
+        if(p.method==='room' && p.hours>=4) tips.push({i:'⏱️',t:`상온에서 <strong>${p.hours}시간</strong> 경과 — 식중독지수상 ‘주의~경고’ 시간대입니다. 가급적 폐기하거나 재가열 후 섭취하세요.`});
+        else if(p.method==='room' && p.hours>=2) tips.push({i:'⏱️',t:`상온 ${p.hours}시간 경과 — <strong>2시간이 안전 한계</strong>로 통용됩니다. 곧 냉장 보관하세요.`});
+        if(p.method==='fridge') tips.push({i:'🧊',t:`냉장 보관 중 — 좋은 선택입니다. 문 여닫음으로 온도가 오르지 않게 <strong>5°C 이하</strong>를 유지하세요.`});
+        if(p.method==='icebox') tips.push({i:'🧊',t:`아이스박스 운반 시 <strong>10°C 이하</strong> 유지가 핵심입니다. 얼음팩을 충분히 넣으세요.`});
+
+        if(p.humidity>=70) tips.push({i:'💧',t:`높은 습도(${p.humidity}%)는 세균 번식을 촉진합니다. <strong>환기·건조 보관</strong>을 유지하세요.`});
+
+        if(p.heatState!=='full') tips.push({i:'🔥',t:`가열이 충분치 않습니다. 섭취 전 <strong>중심부 75°C(어패류 85°C) 1분 이상</strong> 완전히 익히세요.`});
+
+        if(p.food.riskLevel>=4) tips.push({i:'⚠️',t:`<strong>${p.food.name}</strong>은(는) 고위험 식품입니다. 반드시 <strong>냉장 보관</strong>하고 유통기한을 확인하세요.`});
+
+        if(p.month>=6 && p.month<=9) tips.push({i:'☀️',t:`여름철은 살모넬라·장염비브리오 등 <strong>세균성 식중독</strong>이 급증합니다. 조리 즉시 섭취, 남은 음식은 즉시 냉장하세요.`});
+        else if(p.month>=11 || p.month<=2) tips.push({i:'❄️',t:`겨울철은 <strong>노로바이러스</strong>가 늘어납니다. 굴·조개류는 충분히 익히고, 화장실 사용·귀가 후 손씻기를 철저히 하세요.`});
+
+        if(p.precip>=1) tips.push({i:'🌧️',t:`강수(${p.precip}mm)로 습도·오염 위험이 올라갑니다. 식수·식재료의 <strong>수질 오염</strong>에 주의하세요.`});
+
+        if(p.mass==='mass') tips.push({i:'👥',t:`집단급식·다중이용시설은 한 번의 오염이 <strong>대규모 발생</strong>으로 이어집니다. 조리자 건강·도구 분리·검식 보관을 점검하세요.`});
+
+        tips.push({i:'🧼',t:'조리 전후 <strong>흐르는 물에 30초 이상 손 씻기</strong>를 실천하세요.'});
+
+        const tier = tierOf(p.total);
+        if(tier.key==='danger'){
+            tips.push({i:'🚫',t:'<strong>위험(4단계)</strong> — 섭취를 권하지 않습니다. 날 것은 피하고 충분히 가열(75°C↑)하거나 폐기하세요.'});
+            tips.push({i:'📞',t:'구토·설사·복통 발생 시 <strong>즉시 의료기관 방문</strong>하시기 바랍니다.'});
+        } else if(tier.key==='high'){
+            tips.push({i:'⚠️',t:'<strong>경고(3단계)</strong> — 가급적 빨리 섭취하고, 남은 음식은 보관하지 말고 폐기하세요.'});
+        } else if(tier.key==='moderate'){
+            tips.push({i:'🔍',t:'<strong>주의(2단계)</strong> — 음식의 <strong>냄새·색·점도 변화</strong>를 확인하고 이상 시 섭취하지 마세요.'});
+        }
+
+        document.getElementById('tips-content').innerHTML = tips.map(x=>`
+            <div class="tip-item"><div class="tip-icon">${x.i}</div><span>${x.t}</span></div>`).join('');
+    }
+
+    // Enter 키 지원
+    document.querySelectorAll('#input-card input').forEach(inp=>{
+        inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ suggestionsBox.classList.remove('show'); calculate(); }});
+    });
+    
+    </script>
+</body>
+</html>
