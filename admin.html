@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f1f7f2">
+<title>식중독 계산기 · 관리자 대시보드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    :root{
+        --green:#16a34a; --green-deep:#15803d; --teal:#0d9488;
+        --amber:#d97706; --red:#dc2626;
+        --bg:#f1f7f2; --card:#ffffff; --soft:#eef6f0;
+        --text:#10271b; --text2:#4a6357; --muted:#8aa194;
+        --border:rgba(16,101,52,.14);
+        --shadow:0 1px 2px rgba(16,40,28,.06), 0 10px 30px rgba(16,40,28,.05);
+    }
+    body{ font-family:'Noto Sans KR',sans-serif; background:var(--bg); color:var(--text); line-height:1.5; min-height:100vh; }
+    .wrap{ max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
+
+    /* 로그인 게이트 */
+    .gate{ min-height:80vh; display:flex; align-items:center; justify-content:center; }
+    .gate-card{ width:100%; max-width:380px; background:var(--card); border:1px solid var(--border); border-radius:20px; padding:32px 28px; box-shadow:var(--shadow); text-align:center; }
+    .gate-card .logo{ width:54px; height:54px; border-radius:14px; margin:0 auto 16px; background:linear-gradient(135deg,#16a34a,#15803d); display:flex; align-items:center; justify-content:center; font-size:26px; box-shadow:0 6px 16px rgba(22,163,74,.3); }
+    .gate-card h1{ font-size:19px; font-weight:800; margin-bottom:4px; }
+    .gate-card p{ font-size:13px; color:var(--text2); margin-bottom:20px; }
+    .gate-card input{ width:100%; min-height:50px; padding:13px 15px; font-size:16px; font-family:inherit;
+        background:var(--soft); border:1px solid var(--border); border-radius:12px; color:var(--text); outline:none; margin-bottom:12px; }
+    .gate-card input:focus{ border-color:var(--green); box-shadow:0 0 0 3px rgba(22,163,74,.15); }
+    .gate-msg{ font-size:13px; min-height:18px; margin-top:10px; color:var(--text2); }
+    .gate-msg.err{ color:var(--red); }
+
+    .btn{ border:1px solid var(--border); background:var(--card); color:var(--text2); border-radius:10px;
+        padding:11px 16px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; transition:all .15s; }
+    .btn:hover{ border-color:rgba(22,163,74,.4); color:var(--green-deep); }
+    .btn.primary{ background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; border:none; box-shadow:0 6px 16px rgba(22,163,74,.28); width:100%; min-height:50px; font-size:15px; }
+
+    header{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:8px; }
+    .logo{ width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,#16a34a,#15803d); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 6px 16px rgba(22,163,74,.3); }
+    h1.title{ font-size:22px; font-weight:800; }
+    h1.title small{ display:block; font-size:13px; font-weight:500; color:var(--text2); margin-top:2px; }
+    .toolbar{ margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .gen{ font-size:12px; color:var(--muted); margin-right:4px; }
+    .auto{ display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text2); font-weight:600; }
+
+    .kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:22px 0; }
+    .kpi{ background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow:var(--shadow); }
+    .kpi .k{ font-size:12px; color:var(--text2); font-weight:600; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+    .kpi .v{ font-size:30px; font-weight:800; line-height:1; }
+    .kpi .v small{ font-size:14px; color:var(--muted); font-weight:600; }
+    .kpi.accent .v{ color:var(--green-deep); } .kpi.danger .v{ color:var(--red); }
+
+    .grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .card{ background:var(--card); border:1px solid var(--border); border-radius:18px; padding:20px; box-shadow:var(--shadow); }
+    .card h3{ font-size:14px; font-weight:700; color:var(--text2); margin-bottom:14px; }
+    .card.full{ grid-column:1 / -1; }
+    .chart-holder{ position:relative; height:300px; } .chart-holder.tall{ height:340px; }
+
+    table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+    th,td{ text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); }
+    th{ font-size:12px; color:var(--muted); font-weight:700; }
+    td.num{ text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+    .tag{ display:inline-block; font-size:11px; font-weight:700; padding:2px 9px; border-radius:20px; }
+    .tag.low{ color:var(--green-deep); background:rgba(22,163,74,.12); }
+    .tag.moderate{ color:#a16207; background:rgba(234,179,8,.14); }
+    .tag.high{ color:#c2410c; background:rgba(249,115,22,.14); }
+    .tag.danger{ color:var(--red); background:rgba(220,38,38,.10); }
+    .table-scroll{ max-height:360px; overflow:auto; }
+    .empty{ text-align:center; color:var(--muted); padding:40px 10px; font-size:14px; }
+    .err{ background:rgba(220,38,38,.08); border:1px solid rgba(220,38,38,.25); color:#991b1b; border-radius:14px; padding:16px; font-size:14px; line-height:1.7; margin:18px 0; }
+    .err code{ background:rgba(0,0,0,.06); padding:1px 6px; border-radius:5px; }
+    footer{ margin-top:28px; text-align:center; font-size:12px; color:var(--muted); line-height:1.8; }
+    .hidden{ display:none !important; }
+    @media (max-width:760px){ .kpis{ grid-template-columns:1fr 1fr; } .grid{ grid-template-columns:1fr; } .toolbar{ margin-left:0; width:100%; } }
+</style>
+</head>
+<body>
+<!-- ===== 로그인 게이트 ===== -->
+<div class="gate" id="gate">
+    <div class="gate-card">
+        <div class="logo">🔒</div>
+        <h1>관리자 로그인</h1>
+        <p>식품안전 조회 통계 대시보드</p>
+        <input type="password" id="pw" placeholder="관리자 비밀번호" autocomplete="current-password">
+        <button class="btn primary" id="login-btn">접속</button>
+        <div class="gate-msg" id="gate-msg"></div>
+    </div>
+</div>
+
+<!-- ===== 대시보드 ===== -->
+<div class="wrap hidden" id="dash">
+    <header>
+        <div class="logo">📊</div>
+        <h1 class="title">식품안전 조회 통계 <small>식중독 위험도 계산기 · 관리자 대시보드</small></h1>
+        <div class="toolbar">
+            <span class="gen" id="gen"></span>
+            <label class="auto"><input type="checkbox" id="autorefresh" checked> 자동 새로고침</label>
+            <button class="btn" id="csv">CSV 내보내기</button>
+            <button class="btn" id="refresh">새로고침</button>
+            <button class="btn" id="logout">로그아웃</button>
+        </div>
+    </header>
+
+    <div id="error-slot"></div>
+
+    <div class="kpis">
+        <div class="kpi accent"><div class="k">📈 총 조회수</div><div class="v" id="kpi-total">–</div></div>
+        <div class="kpi"><div class="k">🗓️ 오늘 조회수</div><div class="v" id="kpi-today">–</div></div>
+        <div class="kpi"><div class="k">🍱 조회된 음식 종류</div><div class="v" id="kpi-foods">–</div></div>
+        <div class="kpi danger"><div class="k">🔴 위험 비율</div><div class="v" id="kpi-danger">–<small>%</small></div></div>
+    </div>
+
+    <div class="grid">
+        <div class="card"><h3>🍱 음식별 조회수 (상위 15)</h3><div class="chart-holder tall"><canvas id="ch-food"></canvas></div></div>
+        <div class="card"><h3>📍 지역별 조회수</h3><div class="chart-holder tall"><canvas id="ch-region"></canvas></div></div>
+        <div class="card"><h3>📅 일자별 조회 추이 (최근 30일)</h3><div class="chart-holder"><canvas id="ch-date"></canvas></div></div>
+        <div class="card"><h3>🚦 위험 등급 분포 (4단계)</h3><div class="chart-holder"><canvas id="ch-level"></canvas></div></div>
+
+        <div class="card full">
+            <h3>🔎 음식 × 지역 인기 조합 (상위 30)</h3>
+            <div class="table-scroll"><table><thead><tr><th>음식</th><th>지역</th><th style="text-align:right;">조회수</th></tr></thead><tbody id="tbl-foodregion"></tbody></table></div>
+        </div>
+        <div class="card full">
+            <h3>🕒 최근 조회 기록 (최근 25건)</h3>
+            <div class="table-scroll"><table><thead><tr><th>시각</th><th>음식</th><th>지역</th><th style="text-align:right;">점수</th><th>등급</th></tr></thead><tbody id="tbl-recent"></tbody></table></div>
+        </div>
+    </div>
+
+    <footer>
+        데이터는 구글 시트에 누적됩니다 · 개인정보는 저장하지 않습니다(음식·지역·점수·등급·시각만).<br>
+        비밀번호는 Apps Script(서버)에서 관리됩니다.
+    </footer>
+</div>
+
+<script>
+// ▼▼▼ 구글 Apps Script 웹앱 URL을 여기에 붙여넣으세요 (계산기와 동일한 .../exec 주소) ▼▼▼
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby4Cn9qKw9AmujtXuwPpIYADN27Rz14UZQjyncDu6_X3ZcogHy30zQOLQx4Kr3GnWnpEQ/exec';
+// ▲▲▲ 예: https://script.google.com/macros/s/AKfycb.../exec ▲▲▲
+
+const $ = id => document.getElementById(id);
+const GREEN='#16a34a', PALETTE=['#16a34a','#0d9488','#22c55e','#0ea5a4','#15803d','#34d399','#059669','#14b8a6','#65a30d','#10b981','#84cc16','#047857','#2dd4bf','#4ade80','#a3e635'];
+const levelLabel = { low:'관심', moderate:'주의', high:'경고', danger:'위험' };
+let charts = {}, timer = null;
+
+Chart.defaults.color = '#4a6357';
+Chart.defaults.font.family = "'Noto Sans KR', sans-serif";
+
+function getKey(){ return sessionStorage.getItem('sb_admin_key') || ''; }
+function destroy(k){ if(charts[k]){ charts[k].destroy(); delete charts[k]; } }
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function fetchStats(key){
+    if(!APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf('http')!==0){ const e=new Error('NO_URL'); e.code='NO_URL'; throw e; }
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=stats&key=${encodeURIComponent(key)}`, { cache:'no-store' });
+    const data = await res.json();
+    if(data && data.error==='unauthorized'){ const e=new Error('UNAUTH'); e.code='UNAUTH'; throw e; }
+    return data;
+}
+
+// ── 로그인 ──
+function setGateMsg(m, isErr){ const el=$('gate-msg'); el.textContent=m||''; el.classList.toggle('err', !!isErr); }
+async function tryLogin(pw){
+    if(!pw){ setGateMsg('비밀번호를 입력하세요.', true); return; }
+    setGateMsg('확인 중…');
+    try{
+        const data = await fetchStats(pw);
+        sessionStorage.setItem('sb_admin_key', pw);
+        enterDashboard(data);
+    }catch(e){
+        if(e.code==='UNAUTH') setGateMsg('비밀번호가 올바르지 않습니다.', true);
+        else if(e.code==='NO_URL') setGateMsg('APPS_SCRIPT_URL이 설정되지 않았습니다. admin.html 상단에 웹앱 주소를 넣어주세요.', true);
+        else setGateMsg('서버에 연결하지 못했습니다. 웹앱 URL/배포(액세스: 모든 사용자)를 확인하세요.', true);
+    }
+}
+$('login-btn').addEventListener('click', ()=> tryLogin($('pw').value.trim()));
+$('pw').addEventListener('keydown', e=>{ if(e.key==='Enter') tryLogin($('pw').value.trim()); });
+
+function enterDashboard(data){
+    $('gate').classList.add('hidden');
+    $('dash').classList.remove('hidden');
+    render(data);
+    startAuto();
+}
+function logout(){
+    sessionStorage.removeItem('sb_admin_key');
+    stopAuto();
+    $('dash').classList.add('hidden');
+    $('gate').classList.remove('hidden');
+    $('pw').value=''; setGateMsg('');
+}
+$('logout').addEventListener('click', logout);
+
+// ── 새로고침 ──
+async function refresh(){
+    const key=getKey(); if(!key){ logout(); return; }
+    try{ const data=await fetchStats(key); clearError(); render(data); }
+    catch(e){
+        if(e.code==='UNAUTH'){ logout(); setGateMsg('세션이 만료됐거나 비밀번호가 변경됐습니다.', true); }
+        else showError('통계를 불러오지 못했습니다. <span style="color:#7a8b82;">('+esc(e.message)+')</span>');
+    }
+}
+$('refresh').addEventListener('click', refresh);
+function startAuto(){ stopAuto(); timer=setInterval(()=>{ if($('autorefresh').checked) refresh(); }, 15000); }
+function stopAuto(){ if(timer){ clearInterval(timer); timer=null; } }
+
+// ── CSV ──
+$('csv').addEventListener('click', async ()=>{
+    const key=getKey(); if(!key) return;
+    try{
+        const res=await fetch(`${APPS_SCRIPT_URL}?action=export&key=${encodeURIComponent(key)}`, { cache:'no-store' });
+        const text=await res.text();
+        if(text.trim().charAt(0)==='{' && text.indexOf('unauthorized')>=0){ alert('권한 오류입니다.'); return; }
+        const blob=new Blob([text],{type:'text/csv;charset=utf-8'});
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='foodsafety_queries.csv'; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+    }catch(e){ alert('내보내기 실패: '+e.message); }
+});
+
+function showError(msg){ $('error-slot').innerHTML = `<div class="err">${msg}</div>`; }
+function clearError(){ $('error-slot').innerHTML=''; }
+
+// ── 렌더링 ──
+function render(s){
+    $('gen').textContent = '갱신: ' + (s.generated_at||'');
+    $('kpi-total').textContent  = (s.total||0).toLocaleString();
+    $('kpi-today').textContent  = (s.today||0).toLocaleString();
+    $('kpi-foods').textContent  = (s.unique_foods||0).toLocaleString();
+    $('kpi-danger').innerHTML   = (s.danger_rate||0) + '<small>%</small>';
+
+    if((s.total||0)===0){
+        showError('아직 수집된 조회 기록이 없습니다. 계산기에서 음식명을 입력하고 “⚡위험도 분석하기”를 눌러보세요. 계산기에 웹앱 URL이 연결돼 있어야 기록이 쌓입니다.');
+    } else { clearError(); }
+
+    destroy('food');
+    charts.food = new Chart($('ch-food'), {
+        type:'bar',
+        data:{ labels:(s.by_food||[]).map(d=>d.food), datasets:[{ data:(s.by_food||[]).map(d=>d.count), backgroundColor:GREEN, borderRadius:6, maxBarThickness:26 }]},
+        options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+            scales:{ x:{ beginAtZero:true, ticks:{precision:0}, grid:{color:'rgba(16,101,52,.08)'} }, y:{ grid:{display:false} } } }
+    });
+    destroy('region');
+    charts.region = new Chart($('ch-region'), {
+        type:'bar',
+        data:{ labels:(s.by_region||[]).map(d=>d.region), datasets:[{ data:(s.by_region||[]).map(d=>d.count), backgroundColor:(s.by_region||[]).map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius:6, maxBarThickness:48 }]},
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+            scales:{ y:{ beginAtZero:true, ticks:{precision:0}, grid:{color:'rgba(16,101,52,.08)'} }, x:{ grid:{display:false} } } }
+    });
+    destroy('date');
+    charts.date = new Chart($('ch-date'), {
+        type:'line',
+        data:{ labels:(s.by_date||[]).map(d=>d.date.slice(5)), datasets:[{ data:(s.by_date||[]).map(d=>d.count), borderColor:GREEN, backgroundColor:'rgba(22,163,74,.12)', fill:true, tension:.3, pointRadius:3, pointBackgroundColor:GREEN }]},
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+            scales:{ y:{ beginAtZero:true, ticks:{precision:0}, grid:{color:'rgba(16,101,52,.08)'} }, x:{ grid:{display:false} } } }
+    });
+    const lv = s.by_level||{low:0,moderate:0,high:0,danger:0};
+    destroy('level');
+    charts.level = new Chart($('ch-level'), {
+        type:'doughnut',
+        data:{ labels:['관심','주의','경고','위험'], datasets:[{ data:[lv.low,lv.moderate,lv.high,lv.danger], backgroundColor:['#16a34a','#eab308','#f97316','#dc2626'], borderWidth:2, borderColor:'#fff' }]},
+        options:{ responsive:true, maintainAspectRatio:false, cutout:'62%', plugins:{ legend:{ position:'bottom', labels:{ usePointStyle:true, padding:16 } } } }
+    });
+
+    $('tbl-foodregion').innerHTML = (s.food_region||[]).length
+        ? s.food_region.map(r=>`<tr><td>${esc(r.food)}</td><td>${esc(r.region)}</td><td class="num">${r.count}</td></tr>`).join('')
+        : `<tr><td colspan="3" class="empty">데이터 없음</td></tr>`;
+    $('tbl-recent').innerHTML = (s.recent||[]).length
+        ? s.recent.map(r=>`<tr><td style="color:var(--muted);white-space:nowrap;">${esc(r.ts)}</td><td>${esc(r.food)}</td><td>${esc(r.region)}</td><td class="num">${r.score==null?'-':r.score}</td><td><span class="tag ${r.level||'low'}">${levelLabel[r.level]||'-'}</span></td></tr>`).join('')
+        : `<tr><td colspan="5" class="empty">데이터 없음</td></tr>`;
+}
+
+// ── 시작: 세션 키가 있으면 바로 대시보드 ──
+(function init(){
+    const key=getKey();
+    if(key){ fetchStats(key).then(enterDashboard).catch(()=>{ sessionStorage.removeItem('sb_admin_key'); }); }
+})();
+</script>
+</body>
+</html>
